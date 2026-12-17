@@ -79,7 +79,7 @@ function adminBar(){
  bar.textContent="";var sel=el("select");CAFES.forEach(function(c){var o=el("option",null,c.name);o.value=c.id;if(CUR&&c.id===CUR.id)o.selected=true;sel.appendChild(o)});
  sel.onchange=function(){pick(sel.value)};if(CAFES.length)bar.appendChild(sel);
  bar.appendChild(bt("+ مقهى","",function(){newCafeSheet(false)}));
- if(CUR)bar.appendChild(bt("👥 الحسابات","",usersSheet));
+ if(CUR){bar.appendChild(bt("👥 الحسابات","",usersSheet));bar.appendChild(bt("💾 النسخ","",backupSheet))}
  bar.appendChild(bt("⚙︎","",settingsSheet));
 }
 function userBar(){
@@ -88,8 +88,17 @@ function userBar(){
 }
 
 // ---------- open café ----------
+var CCH=null;
+function watchCafe(){
+ if(CCH){try{SB.removeChannel(CCH)}catch(e){}CCH=null}
+ if(!CUR||ME.role==="staff")return;
+ CCH=SB.channel("cafe-"+CUR.id+"-"+Date.now()).on("postgres_changes",{event:"UPDATE",schema:"public",table:"cafes",filter:"id=eq."+CUR.id},function(){
+  SB.from("cafes").select("*").eq("id",CUR.id).single().then(function(r){if(r.error||!r.data)return;
+   if(JSON.stringify(r.data.data)===JSON.stringify(CUR.data))return;CUR=r.data;if(window.__cafeSetData)window.__cafeSetData(CUR.data)})}).subscribe();
+}
 function open(){
  root.textContent="";
+ watchCafe();
  window.__invRerender=function(){if(ME.role==="staff")staffView();else if(window.__cafeIsEditing&&window.__cafeIsEditing())return;else if(window.__cafeRender)window.__cafeRender()};
  window.INV.load(CUR.id);
  if(ME.role==="admin")adminBar();else userBar();
@@ -158,6 +167,44 @@ function settingsSheet(){
    c2.appendChild(bt("إرسال إشعار تجربة","",function(){fn({action:"test_push"}).then(function(r){toast(r.sent?"انرسل ✓":"فعّل الإشعارات أول")},function(e){toast(errMsg(e))})}))}
   sh.i.appendChild(c2)}
  var c3=el("div","card");c3.appendChild(bt("تسجيل الخروج","x",function(){sh.s.remove();logout()}));sh.i.appendChild(c3);
+}
+
+function safeName(t){return String(t||"").replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim()||"cafe"}
+function stamp(){var d=new Date();function z(x){return String(x).padStart(2,"0")}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+z(d.getMinutes())}
+function exportCafe(btn){
+ btn.disabled=true;var id=CUR.id;
+ Promise.all([SB.from("cafes").select("*").eq("id",id).single(),SB.from("inv_items").select("*").eq("cafe_id",id).order("sort").order("name"),SB.from("inv_moves").select("*").eq("cafe_id",id).order("created_at",{ascending:false}).limit(1000)])
+ .then(function(r){r.forEach(function(x){if(x.error)throw x.error});
+  var out={app:"meshal-cafes",v:1,cafe_id:id,name:r[0].data.name,exported_at:new Date().toISOString(),data:r[0].data.data,items:(r[1].data||[]).map(function(i){delete i.low_notified;return i}),moves:r[2].data||[]};
+  var nm=safeName(r[0].data.name)+" نسخة "+stamp()+".json";var blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"});
+  var file=null;try{file=new File([blob],nm,{type:"application/json"})}catch(e){}
+  btn.disabled=false;
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){return navigator.share({files:[file],title:nm}).then(function(){toast("تم ✓")},function(){})}
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);toast("تنزّل الملف ✓");
+ }).catch(function(){btn.disabled=false;toast("ما تم التصدير، تأكد من النت")});
+}
+function restore(data,items,label){
+ if(!confirm("ترجع "+CUR.name+" إلى "+label+"؟\nكل الأرقام والمخزون الحالي بيتبدل بأرقام النسخة. سجل الحركات يبقى زي ما هو."))return Promise.resolve(false);
+ return SB.rpc("restore_cafe",{p_cafe:CUR.id,p_data:data,p_items:items}).then(function(r){if(r.error)throw r.error;toast("رجعت النسخة ✓");document.querySelectorAll(".sheet").forEach(function(x){x.remove()});return loadCafes(CUR.id)}).catch(function(){toast("ما رجعت النسخة، جرّب مرة ثانية")});
+}
+function backupSheet(){
+ var sh=sheet("النسخ الاحتياطية · "+CUR.name);
+ var c=el("div","card");c.appendChild(el("h2",null,"تصدير نسخة لجوالك"));
+ c.appendChild(el("div","sub","ينزل ملف فيه كل أرقام المقهى والمخزون. على الآيفون اختر «حفظ في الملفات» واحفظه في مجلد المقهى."));
+ var eb=bt("تصدير نسخة الحين","p",function(){exportCafe(eb)});c.appendChild(eb);sh.i.appendChild(c);
+ var c2=el("div","card");c2.appendChild(el("h2",null,"استرجاع من ملف"));c2.appendChild(el("div","sub","اختر ملف نسخة صدّرته قبل لنفس المقهى."));
+ var fi=el("input");fi.type="file";fi.accept=".json,application/json";fi.style.display="none";
+ fi.onchange=function(){var f=fi.files&&fi.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var j=null;try{j=JSON.parse(rd.result)}catch(e){}
+  if(!j||j.app!=="meshal-cafes"||!j.data){toast("الملف مو نسخة من التطبيق");return}
+  if(j.cafe_id!==CUR.id){toast("هذا الملف لمقهى ثاني ("+(j.name||j.cafe_id)+")");return}
+  restore(j.data,j.items||[],"نسخة "+String(j.exported_at||"").slice(0,10))};rd.readAsText(f);fi.value=""};
+ c2.appendChild(fi);c2.appendChild(bt("اختر الملف","",function(){fi.click()}));sh.i.appendChild(c2);
+ var c3=el("div","card");c3.appendChild(el("h2",null,"النسخ اليومية التلقائية"));c3.appendChild(el("div","sub","تنحفظ كل ليلة الساعة 3 الفجر، آخر 30 يوم."));var body=el("div",null,"يحمّل...");c3.appendChild(body);sh.i.appendChild(c3);
+ SB.from("backups").select("id,day,created_at").eq("cafe_id",CUR.id).order("day",{ascending:false}).then(function(r){body.textContent="";
+  if(r.error||!r.data.length){body.appendChild(el("div","empty","ما فيه نسخ للحين"));return}
+  r.data.forEach(function(b){var row=el("div","bk");var a=el("div");a.appendChild(el("b",null,new Date(b.day+"T12:00:00").toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{weekday:"long",day:"numeric",month:"long"})));
+   a.appendChild(el("span",null,"انحفظت "+new Date(b.created_at).toLocaleTimeString("ar-SA-u-nu-latn",{hour:"numeric",minute:"2-digit"})));row.appendChild(a);
+   row.appendChild(bt("استرجاع","",function(){SB.from("backups").select("data,items").eq("id",b.id).single().then(function(x){if(x.error)throw x.error;return restore(x.data.data,x.data.items,"نسخة "+b.day)}).catch(function(){toast("ما قدرنا نجيب النسخة")})}));body.appendChild(row)})});
 }
 function isIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent)}
 function standalone(){return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}

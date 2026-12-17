@@ -212,5 +212,6 @@ document.getElementById("save").onclick=function(){var b=this;if(!artifactNs)ret
 window.__cafeGo=function(t){if(S[t])go(t)};
 window.__cafeRender=function(){render()};
 window.__cafeIsEditing=function(){return EDIT};
+window.__cafeSetData=function(nd){if(EDIT)return false;D=nd;render();return true};
 render();
 };

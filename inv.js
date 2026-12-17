@@ -1,5 +1,6 @@
 (function(){
-var ST={cafe:null,items:[],moves:[],loaded:false,loading:false,open:null,adding:false,editing:null,showAll:false};
+var CH=null,DEB=null;
+var ST={flash:{},cafe:null,items:[],moves:[],loaded:false,loading:false,open:null,adding:false,editing:null,showAll:false};
 var UNITS=["جالون","لتر","مل","كيلو","جرام","حبة","علبة","كرتون","كيس","باكت"];
 var KIND={pull:"سحب",waste:"هدر",add:"توريد",count:"جرد"};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -12,14 +13,26 @@ function when(ts){var d=new Date(ts);return d.toLocaleDateString("ar-SA-u-ca-gre
 function errText(e){var m=String(e&&(e.message||e.error_description)||e||"");
  if(/not_enough/.test(m))return "الكمية المسحوبة أكثر من الموجود";if(/forbidden/.test(m))return "ما عندك صلاحية";if(/bad_qty/.test(m))return "اكتب كمية صحيحة";return "ما تم، تأكد من النت وجرّب مرة ثانية"}
 
+function busy(){return !!(ST.open||ST.editing||ST.adding)}
+function kick(){clearTimeout(DEB);DEB=setTimeout(function(){load(ST.cafe)},200)}
+function subscribe(cafe){
+ if(CH){try{SB.removeChannel(CH)}catch(e){}CH=null}
+ CH=SB.channel("inv-"+cafe+"-"+Date.now())
+  .on("postgres_changes",{event:"*",schema:"public",table:"inv_items",filter:"cafe_id=eq."+cafe},kick)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"inv_moves",filter:"cafe_id=eq."+cafe},kick)
+  .subscribe(function(st){ST.live=st==="SUBSCRIBED";if(st==="SUBSCRIBED"&&ST.loaded)kick()});
+}
 function load(cafe){
  if(!window.SB||!cafe)return Promise.resolve();
- if(ST.cafe!==cafe){ST.cafe=cafe;ST.items=[];ST.moves=[];ST.loaded=false;ST.open=null;ST.adding=false;ST.editing=null}
+ if(ST.cafe!==cafe){ST.cafe=cafe;ST.items=[];ST.moves=[];ST.loaded=false;ST.open=null;ST.adding=false;ST.editing=null;subscribe(cafe)}
+ var prev={};ST.items.forEach(function(i){prev[i.id]=Number(i.qty)});var had=ST.loaded;
  ST.loading=true;
  return Promise.all([
   SB.from("inv_items").select("*").eq("cafe_id",cafe).order("sort").order("name"),
   SB.from("inv_moves").select("*").eq("cafe_id",cafe).order("created_at",{ascending:false}).limit(60)
- ]).then(function(r){ST.loading=false;if(r[0].error||r[1].error)throw r[0].error||r[1].error;ST.items=r[0].data||[];ST.moves=r[1].data||[];ST.loaded=true;rerender()})
+ ]).then(function(r){ST.loading=false;if(r[0].error||r[1].error)throw r[0].error||r[1].error;ST.items=r[0].data||[];ST.moves=r[1].data||[];ST.loaded=true;
+  if(had){ST.items.forEach(function(i){if(prev[i.id]!==Number(i.qty))ST.flash[i.id]=Date.now()})}
+  if(busy())ST.pending=true;else{ST.pending=false;rerender()}})
  .catch(function(){ST.loading=false;rerender()});
 }
 
@@ -70,13 +83,13 @@ function itemForm(it,onDone){
 
 function card(m,opts){
  var role=opts.role;var c=el("div","card inv");var h=el("h2",null,"المخزون");var lc=ST.items.filter(low).length;
- h.appendChild(el("small",null,lc?lc+" مواد وصلت للحد الأدنى":"الكميات الحين"));c.appendChild(h);
+ h.appendChild(el("small",null,(ST.live?"● مباشر · ":"")+(lc?lc+" مواد وصلت للحد الأدنى":"الكميات الحين")));c.appendChild(h);
  if(!ST.loaded){c.appendChild(el("div","empty",ST.loading?"يحمّل المخزون...":"ما قدرنا نحمّل المخزون، تأكد من النت"));if(!ST.loading)c.appendChild(bt("جرّب مرة ثانية","",function(){load(ST.cafe)}));m.appendChild(c);if(!ST.loading)load(ST.cafe);return}
  if(role==="staff")c.appendChild(el("div","note","اضغط «سحب» لما تاخذ شي من المستودع، و«هدر» لما ينرمى شي. الكمية تنقص لحالها."));
  if(!ST.items.length)c.appendChild(el("div","empty",role==="admin"?"أضف أول مادة بعد الجرد":"ما فيه مواد مسجلة للحين"));
  var list=ST.items.slice().sort(function(a,b){return (low(b)?1:0)-(low(a)?1:0)});
  list.forEach(function(i){
-  var r=el("div","invrow"+(low(i)?" low":""));var top=el("div","invtop");
+  var r=el("div","invrow"+(low(i)?" low":"")+(ST.flash[i.id]&&Date.now()-ST.flash[i.id]<2500?" flash":""));var top=el("div","invtop");
   var nm=el("div","invname");nm.appendChild(el("b",null,i.name));nm.appendChild(el("span",null,"الحد الأدنى: "+nn(i.min_qty)+" "+i.unit));top.appendChild(nm);
   var qv=el("div","invqty");qv.appendChild(el("b",null,nn(i.qty)));qv.appendChild(el("span",null,i.unit));top.appendChild(qv);r.appendChild(top);
   if(low(i))r.appendChild(el("div","invwarn","⚠️ قرب يخلص"));

@@ -89,3 +89,6 @@ html{-webkit-text-size-adjust:100%}body{padding-top:env(safe-area-inset-top);pad
 .invalert{border-color:var(--bad);background:rgba(228,108,91,.1)}.invalert b{display:block;color:var(--bad);margin-bottom:4px}.invalert div{font-size:14px}
 .staffhd{margin-bottom:12px}.staffhd h1{font-size:24px}
 .loading{text-align:center;color:var(--mut);margin-top:30vh}
+
+@keyframes invflash{0%{background:rgba(227,154,76,.35)}100%{background:transparent}}.inv .invrow.flash{animation:invflash 2.2s ease-out}
+.bk{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0}.bk span{display:block;font-size:12px;color:var(--mut)}
