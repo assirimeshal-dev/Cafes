@@ -53,13 +53,22 @@ S.home=function(d,m){
  var c=card();var h=el("div","hero");h.appendChild(ring(d.score.now));var tx=el("div");tx.appendChild(el("div","t","صحة المقهى"));var df=(d.score.now||0)-(d.score.base||0);var dd=el("div","d","يوم التشخيص: "+n(d.score.base)+"  ");if(df)dd.appendChild(el("span",df>0?"up":"down",(df>0?"▲ ":"▼ ")+Math.abs(df)+" نقطة"));tx.appendChild(dd);h.appendChild(tx);c.appendChild(h);
  if(EDIT){var g=el("div","ed g2");g.appendChild(inp(d.score,"base","يوم التشخيص","num"));g.appendChild(inp(d.score,"now","الحين","num"));c.appendChild(g)}m.appendChild(c);
  var lg=latestLog(d);c=card("أرقام اليوم",lg?"آخر تحديث "+dl(lg.d):"");c.appendChild(el("div","note","الأرقام تتحدث يومياً من الساعة 9 إلى 12 بالليل"));
- if(EDIT){var nl={d:today(),a:null,o:null,w:null};var ex0=d.sales.filter(function(x){return x.d===nl.d})[0];if(ex0){nl.a=ex0.a;nl.o=ex0.o;nl.w=ex0.w==null?null:ex0.w}
-  var ef=el("div","ed box");ef.appendChild(el("b",null,"سجّل أرقام اليوم"));var g4=el("div","g2");g4.appendChild(inp(nl,"d","التاريخ","date"));g4.appendChild(inp(nl,"a","المبيعات (ر.س)","num"));g4.appendChild(inp(nl,"o","عدد الفواتير","num"));g4.appendChild(inp(nl,"w","الهدر (ر.س)","num"));ef.appendChild(g4);
-  ef.appendChild(btn("حفظ أرقام اليوم","p",function(){if(nl.a==null){toast("اكتب المبيعات");return}var ex=d.sales.filter(function(x){return x.d===nl.d})[0];if(ex){ex.a=nl.a;ex.o=nl.o;ex.w=nl.w}else d.sales.push({d:nl.d,a:nl.a,o:nl.o,w:nl.w});render();toast("انضافت، لا تنسى حفظ ونشر")}));c.appendChild(ef)}
+ if(!EDIT&&artifactNs){var nl={d:today(),a:null,o:null,w:null};var ex0=d.sales.filter(function(x){return x.d===nl.d})[0];if(ex0){nl.a=ex0.a;nl.o=ex0.o;nl.w=ex0.w==null?null:ex0.w}
+  var ef=el("div","box");ef.appendChild(el("b",null,ex0?"عدّل أرقام اليوم":"سجّل أرقام اليوم"));var fi=function(label,k,type){var w=el("div","fld");w.appendChild(el("label",null,label));var i=el("input");if(type)i.type=type;else i.inputMode="decimal";i.value=nl[k]==null?"":nl[k];
+   i.oninput=function(){if(type){nl[k]=i.value}else{var v=i.value.replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c)});nl[k]=v===""||isNaN(v)?null:Number(v)}};w.appendChild(i);return w};
+  var g4=el("div","g2");g4.appendChild(fi("التاريخ","d","date"));g4.appendChild(fi("المبيعات (ر.س)","a"));g4.appendChild(fi("عدد الفواتير","o"));g4.appendChild(fi("الهدر (ر.س)","w"));ef.appendChild(g4);
+  var tkh=el("div","muted","متوسط الفاتورة يتحسب لحاله");ef.appendChild(tkh);
+  var upd=function(){tkh.textContent=nl.a&&nl.o?"متوسط الفاتورة: "+n(nl.a/nl.o)+" ر.س":"متوسط الفاتورة يتحسب لحاله"};ef.addEventListener("input",function(){setTimeout(upd,0)});upd();
+  var sb=btn("حفظ أرقام اليوم","p",function(){if(nl.a==null){toast("اكتب المبيعات");return}
+   var nd=JSON.parse(JSON.stringify(D));var ex=nd.sales.filter(function(x){return x.d===nl.d})[0];if(ex){ex.a=nl.a;ex.o=nl.o;ex.w=nl.w}else nd.sales.push({d:nl.d,a:nl.a,o:nl.o,w:nl.w});
+   sb.disabled=true;sb.textContent="يحفظ...";CTX.save(nd).then(function(){D=nd;render();toast("انحفظت أرقام اليوم ✓")}).catch(function(){sb.disabled=false;sb.textContent="حفظ أرقام اليوم";toast("ما انحفظت، تأكد من النت")})});
+  ef.appendChild(sb);c.appendChild(ef)}
  var gr=el("div","nums");var tk=lg&&lg.o?lg.a/lg.o:null;
  [["مبيعات اليوم",lg?lg.a:null,d.base.sales,1," ر.س","sales",0],["عدد الفواتير",lg?lg.o:null,d.base.orders,1,"","orders",0],["متوسط الفاتورة",tk,d.base.ticket,1," ر.س","ticket",1],["هدر اليوم",lg&&lg.w!=null&&lg.w!==""?+lg.w:null,d.base.waste,-1," ر.س","waste",0]].forEach(function(k){
   var x=el("div","num");x.appendChild(el("div","l",k[0]));x.appendChild(el("b",null,k[1]==null?"—":n(k[1],k[6])+k[4]));x.appendChild(cmp(k[1],k[2],k[3]));
-  if(EDIT){var eg=el("div","ed");eg.appendChild(inp(d.base,k[5],"رقم البداية","num"));x.appendChild(eg)}gr.appendChild(x)});c.appendChild(gr);m.appendChild(c);
+  gr.appendChild(x)});c.appendChild(gr);
+ if(EDIT){var bd=el("details","box");bd.appendChild(el("summary",null,"أرقام البداية (يوم التشخيص) للمقارنة"));var g5=el("div","g2");[["sales","المبيعات اليومية"],["orders","عدد الفواتير"],["ticket","متوسط الفاتورة"],["waste","الهدر اليومي"]].forEach(function(k){g5.appendChild(inp(d.base,k[0],k[1],"num"))});bd.appendChild(g5);c.appendChild(bd)}
+ m.appendChild(c);
  var ws=weekSummary(d);c=card("وش صار في مقهاك هالأسبوع","آخر 7 أيام");if(!ws.length)c.appendChild(empty("الملخص يتجمع من الزيارات والإنجازات والمبيعات خلال الأسبوع"));ws.forEach(function(x){c.appendChild(row(x[0],x[1]))});m.appendChild(c);
  c=card("وش سوينا","آخر الإنجازات");var dn=d.done.slice().sort(function(a,b){return a.d<b.d?1:-1});if(!dn.length)c.appendChild(empty("ما فيه شي للحين"));
  dn.slice(0,EDIT?99:6).forEach(function(it){var r=row(ds(it.d),it.t);if(EDIT)r.appendChild(del(d.done,it));c.appendChild(r)});
@@ -145,7 +154,7 @@ function printSop(d,sec){
  var tb=el("table","ptb");var tr=el("tr");tr.appendChild(el("th","pst","الخطوة"));for(var i=1;i<=dim;i++)tr.appendChild(el("th",null,String(i)));tb.appendChild(tr);
  sec.i.forEach(function(it,k){var r=el("tr");r.appendChild(el("td","pst",(k+1)+". "+it));for(var i=1;i<=dim;i++)r.appendChild(el("td"));tb.appendChild(r)});
  var r2=el("tr");r2.appendChild(el("td","pst","توقيع المسؤول"));for(var i=1;i<=dim;i++)r2.appendChild(el("td"));tb.appendChild(r2);pg.appendChild(tb);
- pg.appendChild(el("div","pft","صح ✓ على كل خطوة بعد تنفيذها، ووقّع آخر الخانة كل يوم."));ov.appendChild(pg);document.body.appendChild(ov);document.body.classList.add("printing");window.scrollTo(0,0);
+ pg.appendChild(el("div","pft","صح ✓ على كل خطوة بعد تنفيذها، ووقّع آخر الخانة كل يوم."));ov.appendChild(pg);var bb=el("div","pbar noprint");bb.style.position="static";bb.style.borderTop="1px solid #ddd";bb.appendChild(btn("إغلاق والرجوع","",function(){ov.remove();document.body.classList.remove("printing")}));ov.appendChild(bb);document.body.appendChild(ov);document.body.classList.add("printing");window.scrollTo(0,0);
 }
 S.sop=function(d,m){
  d.sop.forEach(function(sec){var c=card(sec.t);c.querySelector("h2").appendChild(btn("🖨 طباعة","",function(){printSop(d,sec)}));if(EDIT)c.appendChild(inp(sec,"t","عنوان القسم"));

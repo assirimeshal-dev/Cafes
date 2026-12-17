@@ -51,7 +51,8 @@ function actionBox(i,kind,role){
   if(kind==="waste"&&nt&&!nt.value.trim()){toast("اكتب سبب الهدر");return}
   ok.disabled=true;ok.textContent="...";
   move(i,kind,v,nt?nt.value.trim():"").then(function(it){
-   ST.open=null;toast((KIND[kind]||"")+" ✓ · المتبقي "+nn(it.qty)+" "+it.unit+(low(it)?" ⚠️ وصل للحد الأدنى":""));return load(ST.cafe)
+   ST.open=null;var dmsg="";if(kind==="count"){var df=Number(it.qty)-Number(i.qty);dmsg=df?(df<0?" · عجز ":" · فائض ")+nn(Math.abs(df))+" "+it.unit:" · مطابق ✓"}
+   toast((KIND[kind]||"")+" ✓ · المتبقي "+nn(it.qty)+" "+it.unit+dmsg+(low(it)?" ⚠️ وصل للحد الأدنى":""));return load(ST.cafe)
   }).catch(function(e){ok.disabled=false;ok.textContent="تأكيد";toast(errText(e))});
  });
  row.appendChild(ok);row.appendChild(bt("إلغاء","",function(){ST.open=null;rerender()}));b.appendChild(row);
@@ -85,7 +86,7 @@ function card(m,opts){
  var role=opts.role;var c=el("div","card inv");var h=el("h2",null,"المخزون");var lc=ST.items.filter(low).length;
  h.appendChild(el("small",null,(ST.live?"● مباشر · ":"")+(lc?lc+" مواد وصلت للحد الأدنى":"الكميات الحين")));c.appendChild(h);
  if(!ST.loaded){c.appendChild(el("div","empty",ST.loading?"يحمّل المخزون...":"ما قدرنا نحمّل المخزون، تأكد من النت"));if(!ST.loading)c.appendChild(bt("جرّب مرة ثانية","",function(){load(ST.cafe)}));m.appendChild(c);if(!ST.loading)load(ST.cafe);return}
- if(role==="staff")c.appendChild(el("div","note","اضغط «سحب» لما تاخذ شي من المستودع، و«هدر» لما ينرمى شي. الكمية تنقص لحالها."));
+ if(role==="staff")c.appendChild(el("div","note","«سحب» لما تاخذ من المستودع، «هدر» لما ينرمى شي، و«جرد» لما تعد الموجود فعلياً."));
  if(!ST.items.length)c.appendChild(el("div","empty",role==="admin"?"أضف أول مادة بعد الجرد":"ما فيه مواد مسجلة للحين"));
  var list=ST.items.slice().sort(function(a,b){return (low(b)?1:0)-(low(a)?1:0)});
  list.forEach(function(i){
@@ -93,13 +94,18 @@ function card(m,opts){
   var nm=el("div","invname");nm.appendChild(el("b",null,i.name));nm.appendChild(el("span",null,"الحد الأدنى: "+nn(i.min_qty)+" "+i.unit));top.appendChild(nm);
   var qv=el("div","invqty");qv.appendChild(el("b",null,nn(i.qty)));qv.appendChild(el("span",null,i.unit));top.appendChild(qv);r.appendChild(top);
   if(low(i))r.appendChild(el("div","invwarn","⚠️ قرب يخلص"));
+  if(i.count_diff!=null&&Number(i.count_diff)!==0){var dv=Number(i.count_diff);var dd=el("div","invdiff");
+   dd.appendChild(el("b",null,(dv<0?"عجز ":"فائض ")+nn(Math.abs(dv))+" "+i.unit+" في الجرد"));
+   dd.appendChild(el("span",null,"جرد "+(i.count_by||"")+" · "+(i.count_at?when(i.count_at):"")));
+   if(role==="admin")dd.appendChild(bt("تم التعامل معها","",function(){SB.rpc("inv_clear_diff",{p_item:i.id}).then(function(x){if(x.error)throw x.error;toast("انشالت الملاحظة");return load(ST.cafe)}).catch(function(e){toast(errText(e))})}));
+   r.appendChild(dd)}
   var mx=Math.max(Number(i.min_qty)*3,Number(i.qty),1);var tr=el("div","invbar");var fi=el("i");fi.style.width=Math.min(100,Number(i.qty)/mx*100)+"%";tr.appendChild(fi);r.appendChild(tr);
   if(ST.editing===i.id){r.appendChild(itemForm(i,function(){ST.editing=null}))}
   else if(ST.open&&ST.open.id===i.id){r.appendChild(actionBox(i,ST.open.kind,role))}
   else if(role!=="owner"){var bs=el("div","invbtns");
    function op(k){return function(){ST.open={id:i.id,kind:k};ST.editing=null;rerender()}}
-   bs.appendChild(bt("سحب","p",op("pull")));bs.appendChild(bt("هدر","",op("waste")));
-   if(role==="admin"){bs.appendChild(bt("توريد","",op("add")));bs.appendChild(bt("جرد","",op("count")));bs.appendChild(bt("تعديل","",function(){ST.editing=i.id;ST.open=null;rerender()}))}
+   bs.appendChild(bt("سحب","p",op("pull")));bs.appendChild(bt("هدر","",op("waste")));bs.appendChild(bt("جرد","",op("count")));
+   if(role==="admin"){bs.appendChild(bt("توريد","",op("add")));bs.appendChild(bt("تعديل","",function(){ST.editing=i.id;ST.open=null;rerender()}))}
    r.appendChild(bs)}
   c.appendChild(r)});
  if(role==="admin"){if(ST.adding)c.appendChild(itemForm(null,function(){ST.adding=false}));else c.appendChild(bt("+ مادة جديدة","p",function(){ST.adding=true;rerender()}))}
@@ -110,7 +116,8 @@ function card(m,opts){
  if(wk)h2.appendChild(el("small",null,"هدر المخزون آخر 7 أيام: "+nn(wk)+" ر.س"));c2.appendChild(h2);
  if(!ST.moves.length)c2.appendChild(el("div","empty","ما فيه حركات للحين"));
  ST.moves.slice(0,ST.showAll?60:8).forEach(function(x){var r=el("div","mv mv-"+x.kind);
-  var a=el("div");a.appendChild(el("b",null,KIND[x.kind]+": "+x.item_name+" "+nn(x.qty)+" "+x.unit));
+  var a=el("div");var lab=KIND[x.kind]+": "+x.item_name+" "+nn(x.qty)+" "+x.unit;if(x.kind==="count"&&x.qty_before!=null){var df2=Number(x.qty_after)-Number(x.qty_before);lab+=df2?(df2<0?" (عجز ":" (فائض ")+nn(Math.abs(df2))+")":" (مطابق)"}
+  a.appendChild(el("b",null,lab));
   a.appendChild(el("span",null,x.by_name+" · "+when(x.created_at)+(x.note?" · "+x.note:"")));r.appendChild(a);
   r.appendChild(el("div","mva","باقي "+nn(x.qty_after)));c2.appendChild(r)});
  if(ST.moves.length>8)c2.appendChild(bt(ST.showAll?"أقل":"عرض الكل","",function(){ST.showAll=!ST.showAll;rerender()}));
