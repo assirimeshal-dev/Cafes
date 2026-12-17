@@ -18,9 +18,7 @@ function digits(s){return String(s||"").replace(/[٠-٩]/g,function(c){return "�
 // branding for home-screen icon/name
 function brand(name){
  document.title=name;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.setAttribute("content",name);
- try{var c=document.createElement("canvas");c.width=c.height=180;var x=c.getContext("2d");x.fillStyle="#0B1B1F";x.fillRect(0,0,180,180);
-  x.fillStyle="#E39A4C";x.beginPath();x.arc(90,90,70,0,Math.PI*2);x.fill();x.fillStyle="#1B1206";x.font="700 78px 'IBM Plex Sans Arabic',sans-serif";x.textAlign="center";x.textBaseline="middle";
-  x.fillText((name||"م").trim().charAt(0),90,78);var l=document.querySelector('link[rel="apple-touch-icon"]');if(l)l.href=c.toDataURL("image/png")}catch(e){}
+ 
 }
 
 function clearAll(){bar.textContent="";app.textContent="";root.textContent="";document.body.classList.remove("editing")}
