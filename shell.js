@@ -16,16 +16,13 @@ function errMsg(e){return ERR[e&&e.error]||"صار خطأ، جرّب مرة ثا
 function digits(s){return String(s||"").replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c)}).trim()}
 
 // branding for home-screen icon/name
-function brand(name){
- document.title=name;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.setAttribute("content",name);
- 
-}
+function brand(){document.title="مقهاي"}
 
 function clearAll(){bar.textContent="";app.textContent="";root.textContent="";document.body.classList.remove("editing")}
 
 // ---------- auth screens ----------
 function authScreen(boot){
- clearAll();brand("مشعل · التشغيل");var w=el("div","auth");var lg=el("div","logo","م");w.appendChild(lg);
+ clearAll();brand("مشعل · التشغيل");var w=el("div","auth");var lg=el("img","logo");lg.src="icon-192.png?v=3";lg.alt="";w.appendChild(lg);w.appendChild(el("div","appname","مقهاي"));
  w.appendChild(el("h1",null,boot?"إنشاء حساب المدير":"تسجيل الدخول"));
  w.appendChild(el("p",null,boot?"أول مرة: سوّ حسابك أنت كمدير. هذي الخطوة تظهر مرة وحدة بس.":"مشعل عسيري · الاستشارات التشغيلية"));
  var dn=null;if(boot){dn=el("input");dn.placeholder="اسمك (يظهر في السجلات)";w.appendChild(dn)}
