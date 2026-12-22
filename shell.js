@@ -18,7 +18,10 @@ function digits(s){return String(s||"").replace(/[٠-٩]/g,function(c){return "�
 // branding for home-screen icon/name
 function brand(){document.title="مقهاي"}
 
-function clearAll(){bar.textContent="";app.textContent="";root.textContent="";document.body.classList.remove("editing")}
+window.SHBAR=bar;
+function clearApp(){if(app.contains(bar))document.body.insertBefore(bar,root);app.textContent="";delete app.dataset.tab}
+function ibt(k,t,f,aria){var b=bt("",t?"":"ico",f);b.appendChild(window.icon(k));if(t)b.appendChild(document.createTextNode(t));if(aria)b.setAttribute("aria-label",aria);return b}
+function clearAll(){bar.textContent="";clearApp();root.textContent="";document.body.classList.remove("editing")}
 
 // ---------- auth screens ----------
 function authScreen(boot){
@@ -65,7 +68,7 @@ function loadCafes(id){
  });
 }
 function pick(id){
- app.textContent="";app.appendChild(el("div","loading","يحمّل..."));
+ clearApp();app.appendChild(el("div","loading","يحمّل..."));
  return SB.from("cafes").select("*").eq("id",id).single().then(function(r){if(r.error)throw r.error;CUR=r.data;try{localStorage.setItem("mc-last",id)}catch(e){}open()});
 }
 
@@ -73,13 +76,13 @@ function pick(id){
 function adminBar(){
  bar.textContent="";var sel=el("select");CAFES.forEach(function(c){var o=el("option",null,c.name);o.value=c.id;if(CUR&&c.id===CUR.id)o.selected=true;sel.appendChild(o)});
  sel.onchange=function(){pick(sel.value)};if(CAFES.length)bar.appendChild(sel);
- bar.appendChild(bt("+ مقهى","",function(){newCafeSheet(false)}));
- if(CUR){bar.appendChild(bt("👥 الحسابات","",usersSheet));bar.appendChild(bt("💾 النسخ","",backupSheet))}
- bar.appendChild(bt("⚙︎","",settingsSheet));
+ bar.appendChild(ibt("plus","مقهى",function(){newCafeSheet(false)},"إضافة مقهى"));
+ if(CUR){bar.appendChild(ibt("users","الحسابات",usersSheet));bar.appendChild(ibt("save","النسخ",backupSheet))}
+ bar.appendChild(ibt("gear","",settingsSheet,"الإعدادات"));
 }
 function userBar(){
  bar.textContent="";bar.appendChild(el("div","who",(ME.display_name||ME.username)+(ME.role==="owner"?" · مالك المقهى":" · موظف")));
- bar.appendChild(bt("⚙︎","",settingsSheet));
+ bar.appendChild(ibt("gear","",settingsSheet,"الإعدادات"));
 }
 
 // ---------- open café ----------
@@ -105,8 +108,8 @@ function open(){
    if(r.data.name!==CUR.name){CUR.name=r.data.name;CAFES.forEach(function(c){if(c.id===CUR.id)c.name=CUR.name});adminBar()}})}});
 }
 function staffView(){
- app.textContent="";var h=el("div","staffhd");var br=el("div","top");var b=el("div","brand");b.appendChild(el("b",null,"مشعل عسيري"));b.appendChild(el("span",null,"الاستشارات التشغيلية"));br.appendChild(b);br.appendChild(el("div","tag","المستودع"));h.appendChild(br);
- h.appendChild(el("h1",null,CUR.name));h.appendChild(el("div","sub","أهلاً "+(ME.display_name||ME.username)));app.appendChild(h);
+ clearApp();var h=el("header","hdr staffhd");var br=el("div","top");var b=el("div","brand");b.appendChild(el("b",null,"مشعل عسيري"));b.appendChild(el("span",null,"الاستشارات التشغيلية"));br.appendChild(b);br.appendChild(el("div","tag","المستودع"));h.appendChild(br);
+ h.appendChild(el("h1",null,CUR.name));h.appendChild(el("div","sub","أهلاً "+(ME.display_name||ME.username)));h.appendChild(bar);app.appendChild(h);
  window.INV.card(app,{role:"staff"});
 }
 

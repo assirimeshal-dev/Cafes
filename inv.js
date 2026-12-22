@@ -84,7 +84,7 @@ function itemForm(it,onDone){
 
 function card(m,opts){
  var role=opts.role;var c=el("div","card inv");var h=el("h2",null,"المخزون");var lc=ST.items.filter(low).length;
- h.appendChild(el("small",null,(ST.live?"● مباشر · ":"")+(lc?lc+" مواد وصلت للحد الأدنى":"الكميات الحين")));c.appendChild(h);
+ h.appendChild(el("small",null,(lc?(lc===1?"مادة وصلت للحد الأدنى":lc+" مواد وصلت للحد الأدنى"):"الكميات الحين")));if(ST.live)h.insertBefore(el("em","live","مباشر"),h.lastChild);c.appendChild(h);
  if(!ST.loaded){c.appendChild(el("div","empty",ST.loading?"يحمّل المخزون...":"ما قدرنا نحمّل المخزون، تأكد من النت"));if(!ST.loading)c.appendChild(bt("جرّب مرة ثانية","",function(){load(ST.cafe)}));m.appendChild(c);if(!ST.loading)load(ST.cafe);return}
  if(role==="staff")c.appendChild(el("div","note","«سحب» لما تاخذ من المستودع، «هدر» لما ينرمى شي، و«جرد» لما تعد الموجود فعلياً."));
  if(!ST.items.length)c.appendChild(el("div","empty",role==="admin"?"أضف أول مادة بعد الجرد":"ما فيه مواد مسجلة للحين"));
@@ -93,13 +93,13 @@ function card(m,opts){
   var r=el("div","invrow"+(low(i)?" low":"")+(ST.flash[i.id]&&Date.now()-ST.flash[i.id]<2500?" flash":""));var top=el("div","invtop");
   var nm=el("div","invname");nm.appendChild(el("b",null,i.name));nm.appendChild(el("span",null,"الحد الأدنى: "+nn(i.min_qty)+" "+i.unit));top.appendChild(nm);
   var qv=el("div","invqty");qv.appendChild(el("b",null,nn(i.qty)));qv.appendChild(el("span",null,i.unit));top.appendChild(qv);r.appendChild(top);
-  if(low(i))r.appendChild(el("div","invwarn","⚠️ قرب يخلص"));
+  if(low(i))r.appendChild(el("div","invwarn","قرب يخلص"));
   if(i.count_diff!=null&&Number(i.count_diff)!==0){var dv=Number(i.count_diff);var dd=el("div","invdiff");
    dd.appendChild(el("b",null,(dv<0?"عجز ":"فائض ")+nn(Math.abs(dv))+" "+i.unit+" في الجرد"));
    dd.appendChild(el("span",null,"جرد "+(i.count_by||"")+" · "+(i.count_at?when(i.count_at):"")));
    if(role==="admin")dd.appendChild(bt("تم التعامل معها","",function(){SB.rpc("inv_clear_diff",{p_item:i.id}).then(function(x){if(x.error)throw x.error;toast("انشالت الملاحظة");return load(ST.cafe)}).catch(function(e){toast(errText(e))})}));
    r.appendChild(dd)}
-  var mx=Math.max(Number(i.min_qty)*3,Number(i.qty),1);var tr=el("div","invbar");var fi=el("i");fi.style.width=Math.min(100,Number(i.qty)/mx*100)+"%";tr.appendChild(fi);r.appendChild(tr);
+  var mx=Math.max(Number(i.min_qty)*3,Number(i.qty),1);var tr=el("div","invbar");var fi=el("i");fi.style.width=Math.min(100,Number(i.qty)/mx*100)+"%";tr.appendChild(fi);if(Number(i.min_qty)>0){var mk=el("u");mk.style.right=Math.min(99,Number(i.min_qty)/mx*100)+"%";tr.appendChild(mk)}r.appendChild(tr);
   if(ST.editing===i.id){r.appendChild(itemForm(i,function(){ST.editing=null}))}
   else if(ST.open&&ST.open.id===i.id){r.appendChild(actionBox(i,ST.open.kind,role))}
   else if(role!=="owner"){var bs=el("div","invbtns");
@@ -127,7 +127,7 @@ function card(m,opts){
 function alertCard(m,go){
  if(!ST.loaded){if(!ST.loading)load(ST.cafe);return}
  var l=ST.items.filter(low);if(!l.length)return;
- var c=el("div","card invalert");c.appendChild(el("b",null,"⚠️ مواد قربت تخلص"));
+ var c=el("div","card invalert");c.appendChild(el("b",null,"مواد قربت تخلص"));
  l.forEach(function(i){c.appendChild(el("div",null,i.name+": باقي "+nn(i.qty)+" "+i.unit+" (الحد "+nn(i.min_qty)+")"))});
  c.onclick=go;c.style.cursor="pointer";m.appendChild(c);
 }
